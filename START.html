@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-L9WZa+ADAYnw3jC78I0sBM+F4WnuLDkhEHUG32uDeSc=' 'sha256-DRWsfw7YLycJrV4x3vtMM/+Js9TC9PYkHrNKmBx+zDs='; style-src 'unsafe-inline'; img-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Telegram Archive Reader</title>
+<style>
+:root { color-scheme: dark; --bg:#0b1119; --panel:#132333; --line:#283e52; --text:#ecf6ff;
+  --muted:#aac1d4; --accent:#63d9fa; --warn:#ffbf78; font: 100%/1.5 "Segoe UI Variable","Segoe UI",sans-serif }
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; color:var(--text); background:var(--bg); overflow-wrap:anywhere }
+header, main, footer { width:min(100% - 2rem,68rem); margin-inline:auto }
+header, .bar, .actions, .byline { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem }
+header { padding:1.25rem 0; border-bottom:1px solid var(--line); justify-content:space-between }
+.brand { display:inline-flex; gap:.625rem; align-items:center; letter-spacing:.01em; font-weight:650 }
+.logo, .badge { color:var(--accent) }
+main { margin-block:clamp(2rem,6vw,4.5rem) 2rem }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(1.75rem,4vw,2.75rem); line-height:1.15; letter-spacing:-.03em; font-weight:650 }
+h2 { font-size:1.25rem; line-height:1.25; font-weight:650 }
+p,ol,footer,.byline,.meta, label { color:var(--muted) }
+p,ol { margin:.625rem 0 1rem }
+ol { padding-left:1.5rem }
+li + li { margin-top:.5rem }
+a,summary { color:var(--accent); text-underline-offset:.2em }
+summary,button { cursor:pointer; font-weight:600 }
+button,input,select { font:inherit; border:1px solid #526c82; color:inherit; background:#0e1a27;
+  border-radius:.5rem; min-height:2.75rem; min-width:0; max-width:100%; padding:.5rem .875rem }
+button { font-weight:600; line-height:1.35 }
+button:hover,select:hover { border-color:var(--accent) }
+button:disabled { opacity:.65; cursor:progress }
+input,select { width:100%; display:block; margin-top:.375rem; color:var(--text) }
+input::placeholder { color:#91aec3 }
+:focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.primary { background:var(--accent); color:#062130; border-color:transparent }
+.primary:hover { background:#99eaff }
+.sources { display:grid; grid-template-columns:1.4fr 1fr; gap:1.25rem; margin-block:2rem }
+#drop,.example { border-radius:1rem; overflow:hidden; background:var(--panel) }
+#drop { border:2px dashed #476682; padding:2rem; display:flex; flex-direction:column; justify-content:center }
+#drop.over { border-color:var(--accent); background:#173850 }
+#drop svg { color:var(--accent); margin-bottom:1.25rem }
+.example { display:flex; flex-direction:column; border:1px solid var(--line) }
+.example div { padding:1.25rem 1.5rem 1.5rem }
+#sky { width:100%; display:block; height:auto }
+details { padding:1rem 0; border-block:1px solid var(--line); margin-bottom:1.25rem }
+#choose { background:var(--panel); padding:1rem; border-radius:.5rem; margin-bottom:1rem }
+#choose select { margin-bottom:.75rem }
+.warning, #error, #previewError { color:var(--warn) }
+#error:not(:empty), #busy:not(:empty) { margin:1rem 0; padding:1rem; border-left:.25rem solid currentColor; background:var(--panel) }
+.bar { justify-content:space-between; margin-block:.75rem }
+#chatBox { max-width:min(100%,24rem); min-width:min(100%,14rem) }
+.filters { display:grid; grid-template-columns:minmax(0,1fr) 13rem 12rem; gap:.75rem; margin-top:1.5rem }
+#results { border-top:1px solid var(--line); margin:1rem 0 }
+article { padding:1.25rem 0; border-bottom:1px solid var(--line) }
+.byline,.meta,footer { font-size:.9rem }
+.byline b { color:var(--accent); margin-right:auto }
+.message { margin-top:.625rem; white-space:pre-wrap; max-width:80ch }
+.attachment { margin-top:.75rem; padding:.75rem 1rem; border-left:3px solid #476682; background:var(--panel) }
+.attachment button { margin-top:.5rem }
+.tags { display:flex; gap:.375rem; flex-wrap:wrap; margin-top:.5rem }
+.tags button { background:transparent; color:var(--accent); border:none; padding:.125rem .375rem;
+  font-size:.9rem; min-height:2rem; font-weight:500; overflow-wrap:anywhere }
+.tags button:hover { text-decoration:underline }
+#more { display:block; margin:auto }
+dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:1rem;
+  padding:1rem; width:min(94vw,48rem); max-height:94vh }
+dialog::backdrop { background:#03080edb }
+#previewBody > * { width:100%; max-height:68vh; object-fit:contain; display:block }
+#previewTitle { flex:1; min-width:8rem }
+footer { border-top:1px solid var(--line); margin-top:3rem; padding:1.25rem 0 2rem }
+@media (max-width:45rem) {
+  .sources,.filters { grid-template-columns:minmax(0,1fr); gap:1rem }
+  .sources { margin-block:1.25rem }
+  #drop,.example div { padding:1.25rem }
+  .actions button { flex:1 1 11rem }
+  .example svg { max-height:8rem }
+  #chatBox { width:100%; max-width:none }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="logo" width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 5h24v6H3zM5 11v14h20V11M11 16h8"/>
+    </svg>
+    Telegram Archive Reader
+  </div>
+  <span id="mode" class="meta">Offline</span>
+  <button id="back" type="button" hidden>Open another archive</button>
+</header>
+<main>
+  <noscript><p class="warning">Enable JavaScript and reopen START.html to read an export.</p></noscript>
+  <section id="home">
+    <h1>Search your Telegram exports</h1>
+    <p>Find a message by phrase, author or tag. Open photos and voice notes alongside the conversation.</p>
+    <div class="sources">
+      <section id="drop" aria-labelledby="dropTitle">
+        <svg width="48" height="40" viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 33V6h15l4 5h18v7M4 34l5-16h36l-5 16z"/>
+        </svg>
+        <h2 id="dropTitle">Drop a JSON or ZIP file here</h2>
+        <p>For text, choose result.json. For attachments, select the entire export folder or a ZIP that includes the media.</p>
+        <div class="actions">
+          <input id="file" type="file" accept=".json,.zip" hidden>
+          <input id="folder" type="file" webkitdirectory multiple hidden>
+          <button type="button" class="primary" id="pickFile">Choose JSON or ZIP</button>
+          <button type="button" id="pickFolder">Choose folder</button>
+        </div>
+      </section>
+      <section class="example">
+        <svg id="sky" viewBox="0 0 440 118" xmlns="http://www.w3.org/2000/svg" aria-label="Moon over an observatory in the mountains" role="img">
+          <path fill="#183657" d="M0 0h440v118H0z"/>
+          <path fill="#24496a" d="M0 83L58 52l31 14 49-21 75 37 41-13 56 12 51-19 79 9v47H0z"/>
+          <circle fill="#ffdfaa" cx="333" cy="43" r="24"/>
+          <g fill="#c8f4ff">
+            <circle cx="27" cy="33" r="1.6"/><circle cx="78" cy="17" r="1.3"/><circle cx="213" cy="23" r="2"/><circle cx="170" cy="39" r="1"/>
+            <circle cx="280" cy="38" r="1.8"/><circle cx="390" cy="21" r="1.6"/><circle cx="417" cy="46" r="1"/><circle cx="249" cy="52" r="1.1"/>
+          </g>
+          <path d="M0 106L85 72l92 25 86-27 79 18 98-30v60H0z" fill="#112639"/>
+          <path d="M0 94l112-16 146 24 106-11 76-5v32H0zM87 82V64a22 22 0 0 1 44 0v19z" fill="#0b1826"/>
+          <path stroke="#63d9fa" stroke-width="2" d="M85 65h48m-23-23 9 23m18-35 33-15"/>
+          <path stroke="#0b1826" stroke-width="7" d="m117 50 21-14"/>
+          <path stroke="#ffdfaa" stroke-width="5" d="M94 74h6m5 0h6"/>
+        </svg>
+        <div>
+          <h2>Try a sample chat</h2>
+          <p>Search for “moon” or choose #observing in a fictional astronomy club chat.</p>
+          <button type="button" id="demo">Open demo chat</button>
+        </div>
+      </section>
+    </div>
+    <div id="busy" role="status"></div>
+    <div id="error" role="alert"></div>
+    <div id="choose" hidden>
+      <label>Choose an export<select id="documents"></select></label>
+      <button id="readSelected" class="primary" type="button">Open selected file</button>
+    </div>
+    <details>
+      <summary>How do I export a chat from Telegram Desktop?</summary>
+      <ol>
+        <li>Open a chat or channel in Telegram Desktop.</li>
+        <li>In the chat menu, export the history. Select the attachments you want and choose JSON.</li>
+        <li>Once the export finishes, choose the folder containing result.json and the media. If you have only HTML, export again as JSON.</li>
+      </ol>
+    </details>
+  </section>
+  <section id="reader" hidden>
+    <span id="source" class="badge"></span>
+    <div class="bar">
+      <h1 id="title" tabindex="-1"></h1>
+      <label id="chatBox">Chat<select id="chats"></select></label>
+    </div>
+    <div class="meta" id="hint"></div>
+    <div class="filters">
+      <label>Search<input type="search" autocomplete="off" spellcheck="false" id="query" placeholder="Message, author, tag or file"></label>
+      <label>Attachments<select id="filter">
+        <option value="">All messages</option><option value="image">Photos</option><option value="video">Video</option>
+        <option value="audio">Audio</option><option value="other">Other files</option><option value="missing">Missing files</option>
+      </select></label>
+      <label>Order<select id="sort"><option value="new">Newest first</option><option value="old">Oldest first</option></select></label>
+    </div>
+    <div class="bar"><span id="count" role="status"></span><button type="button" id="reset">Reset filters</button></div>
+    <div id="results"></div>
+    <button id="more" type="button" hidden>Show more</button>
+  </section>
+</main>
+<footer>Read-only. This page works offline and keeps the archive in memory. Close the tab when you finish.</footer>
+<dialog id="preview" aria-labelledby="previewTitle">
+  <div class="bar"><h2 id="previewTitle"></h2><button id="close" type="button" autofocus>Close</button></div>
+  <div id="previewBody"></div>
+  <div id="previewError" role="status"></div>
+</dialog>
+<script id="archive-data">
+'use strict';
+const MiB = 1024 * 1024;
+const maxJson = 64 * MiB;
+const maxPreview = 128 * MiB;
+const utf8 = new TextDecoder('utf-8', { fatal: true });
+class ArchiveError extends Error {}
+function reject(message) { throw new ArchiveError(message); }
+
+function localPath(name) {
+  const path = name.replaceAll('\\', '/');
+  if (/[:\x00-\x1f]/.test(path) || path.split('/').some(part => !part || part === '.' || part === '..')) return '';
+  return path;
+}
+
+const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+  return value;
+});
+function checksum(bytes) {
+  let crc = -1;
+  for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+  return ~crc >>> 0;
+}
+
+const badZip = 'Could not read the ZIP. Check the file or choose the extracted folder.';
+function sizeCheck(size, limit) {
+  if (size > limit) reject(limit === maxJson
+    ? 'JSON exceeds 64 MiB. Export one chat or select a shorter date range.'
+    : 'This ZIP attachment exceeds 128 MiB. Choose the extracted folder instead.');
+}
+
+// Only the selected JSON and requested media are read. No archive member becomes a disk path.
+async function zipMember(file, entry, directory, limit) {
+  sizeCheck(entry.size, limit);
+  if (entry.flags & 1) reject('This ZIP requires a password. Choose the extracted folder.');
+  if (entry.method !== 0 && entry.method !== 8) reject('Unsupported compression method. Choose the extracted folder.');
+  if (entry.offset + 30 > directory || entry.packed > limit + MiB) reject(badZip);
+  const header = new DataView(await file.slice(entry.offset, entry.offset + 30).arrayBuffer());
+  if (header.getUint32(0, true) !== 0x04034b50 || header.getUint16(8, true) !== entry.method ||
+      header.getUint16(6, true) !== entry.flags) reject(badZip);
+  const nameStart = entry.offset + 30;
+  const nameEnd = nameStart + header.getUint16(26, true);
+  const data = nameEnd + header.getUint16(28, true);
+  if (data + entry.packed > directory ||
+      utf8.decode(await file.slice(nameStart, nameEnd).arrayBuffer()) !== entry.name) reject(badZip);
+  const content = file.slice(data, data + entry.packed);
+  let stream = content.stream();
+  if (entry.method === 8) {
+    try { stream = stream.pipeThrough(new DecompressionStream('deflate-raw')); }
+    catch { reject('Your browser cannot decompress this ZIP. Choose the folder with result.json and the attachments.'); }
+  }
+  const bytes = new Uint8Array(entry.size);
+  const reader = stream.getReader();
+  let length = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value.length > bytes.length - length) {
+      await reader.cancel();
+      reject(badZip);
+    }
+    bytes.set(value, length);
+    length += value.length;
+  }
+  if (length !== entry.size || checksum(bytes) !== entry.crc) reject(badZip);
+  return new Blob([bytes]);
+}
+
+async function zipIndex(file) {
+  // EOCD record plus its maximum comment. Refuse split and ZIP64 archives.
+  const tail = new DataView(await file.slice(-65557).arrayBuffer());
+  let end = tail.byteLength - 22;
+  while (end >= 0 && (tail.getUint32(end, true) !== 0x06054b50 ||
+      end + 22 + tail.getUint16(end + 20, true) !== tail.byteLength)) end--;
+  if (end < 0) reject(badZip);
+  const count = tail.getUint16(end + 10, true);
+  const size = tail.getUint32(end + 12, true);
+  const directory = tail.getUint32(end + 16, true);
+  if (tail.getUint32(end + 4, true) || tail.getUint16(end + 8, true) !== count ||
+      count === 65535 || size > 16 * MiB || directory === 0xffffffff) {
+    reject('For large or split ZIP files, choose the extracted folder.');
+  }
+  if (directory + size > file.size - tail.byteLength + end) reject(badZip);
+  const table = new DataView(await file.slice(directory, directory + size).arrayBuffer());
+  const files = new Map();
+  let pos = 0;
+  for (let i = 0; i < count; i++) {
+    if (pos + 46 > size || table.getUint32(pos, true) !== 0x02014b50) reject(badZip);
+    const nameSize = table.getUint16(pos + 28, true);
+    const next = pos + 46 + nameSize + table.getUint16(pos + 30, true) + table.getUint16(pos + 32, true);
+    if (next > size || table.getUint16(pos + 34, true)) reject(badZip);
+    const name = utf8.decode(new Uint8Array(table.buffer, pos + 46, nameSize));
+    const path = localPath(name);
+    const kind = table.getUint32(pos + 38, true) >>> 28;
+    if (path && (kind === 0 || kind === 8) && !path.startsWith('__MACOSX/')) {
+      if (files.has(path)) reject('This ZIP contains duplicate paths. Choose a folder with a single copy of the export.');
+      const entry = {
+        name, flags: table.getUint16(pos + 8, true), method: table.getUint16(pos + 10, true),
+        crc: table.getUint32(pos + 16, true), packed: table.getUint32(pos + 20, true),
+        size: table.getUint32(pos + 24, true), offset: table.getUint32(pos + 42, true)
+      };
+      files.set(path, limit => zipMember(file, entry, directory, limit));
+    }
+    pos = next;
+  }
+  return files;
+}
+
+async function inventory(selection) {
+  const first = selection[0];
+  const single = selection.length === 1 && !first.webkitRelativePath;
+  const zip = single && /\.zip$/i.test(first.name);
+  let files = new Map();
+  if (zip) {
+    try { files = await zipIndex(first); }
+    catch (error) { if (error instanceof ArchiveError) throw error; reject(badZip); }
+  } else {
+    for (const file of selection) {
+      const path = localPath(file.webkitRelativePath || file.name);
+      if (path) files.set(path, () => file);
+    }
+  }
+  const documents = [...files.keys()].filter(name => (
+    single && !zip ? /\.json$/i : /(?:^|\/)(?:result|channel[^/]*)\.json$/i
+  ).test(name));
+  if (!documents.length) reject('No result.json or channel*.json found. Choose a JSON export or the folder containing it.');
+  return { files, documents, label: zip ? 'ZIP' : single ? 'JSON' : 'Export folder' };
+}
+
+async function readArchive(index, path) {
+  const file = await index.files.get(path)(maxJson);
+  sizeCheck(file.size, maxJson);
+  let doc;
+  try { doc = JSON.parse(utf8.decode(await file.arrayBuffer())); }
+  catch { reject('Could not read the JSON. Check that the export is complete and uses UTF-8.'); }
+  const chats = [];
+  if (Array.isArray(doc)) chats.push({ messages: doc });
+  else if (Array.isArray(doc?.messages)) chats.push(doc);
+  else {
+    for (const group of [doc?.chats, doc?.left_chats]) {
+      if (Array.isArray(group?.list)) {
+        for (const chat of group.list) if (Array.isArray(chat?.messages)) chats.push(chat);
+      }
+    }
+  }
+  if (!chats.length) reject('This file contains no chats. Choose result.json with messages or export a single chat.');
+  return { chats, files: index.files, label: index.label, path, base: path.slice(0, path.lastIndexOf('/') + 1) };
+}
+
+const formats = new Map([
+  ['jpg', 'image/jpeg'], ['jpeg', 'image/jpeg'], ['png', 'image/png'], ['webp', 'image/webp'],
+  ['gif', 'image/gif'], ['avif', 'image/avif'], ['mp4', 'video/mp4'], ['webm', 'video/webm'],
+  ['mov', 'video/quicktime'], ['mp3', 'audio/mpeg'], ['ogg', 'audio/ogg'], ['oga', 'audio/ogg'],
+  ['opus', 'audio/ogg'], ['m4a', 'audio/mp4'], ['wav', 'audio/wav']
+]);
+function plain(value) { return typeof value === 'string' || typeof value === 'number' ? String(value) : ''; }
+function textOf(value) {
+  return Array.isArray(value) ? value.map(part => plain(part?.text ?? part)).join('') : plain(value);
+}
+function attachment(message, archive) {
+  const name = plain(message.storagePath) || plain(message.photo) || plain(message.file) || plain(message.file_name);
+  if (!name) return null;
+  const path = localPath(name);
+  const mime = formats.get(path.split('.').pop().toLowerCase());
+  return {
+    name: path.split('/').pop() || 'Invalid attachment path',
+    read: path && archive.files.get(archive.base + path),
+    kind: mime?.split('/')[0] || 'other', mime
+  };
+}
+function rowsFor(archive, chat) {
+  const rows = [];
+  for (const message of chat.messages) {
+    if (!message || typeof message !== 'object' || Array.isArray(message)) continue;
+    const body = textOf(message.text) || textOf(message.caption) || textOf(message.text_entities) || plain(message.action);
+    const author = plain(message.from) || plain(message.actor) || plain(message.author);
+    const raw = plain(message.date_unixtime) || plain(message.date);
+    const time = /^\d{1,13}$/.test(raw) ? Number(raw) * (raw.length <= 10 ? 1000 : 1) : Date.parse(raw);
+    const file = attachment(message, archive);
+    const tagged = Array.isArray(message.tags) ? message.tags.map(plain).filter(Boolean).map(tag => '#' + tag.replace(/^#/, '')) : [];
+    const tags = [...new Set([...(body.match(/#[\p{L}\p{N}_]+/gu) || []), ...tagged])];
+    const id = plain(message.id);
+    const haystack = [body, author, id, file?.name, ...tags].join(' ').toLowerCase();
+    rows.push({ id, body, author, time: Number.isFinite(time) ? time : null, file, tags, haystack });
+  }
+  return rows.sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+}
+function matches(rows, query, filter) {
+  const term = query.trim().toLowerCase();
+  return rows.filter(row => row.haystack.includes(term) && (
+    !filter || row.file?.kind === filter || (filter === 'missing' && row.file && !row.file.read)
+  ));
+}
+
+const example = {
+  label: 'Demo', path: '', base: '', files: new Map([['photos/Night sky.jpg', true]]),
+  chats: [{ name: 'Saturday Astronomy Club', messages: [
+    { id: 1, date: '2026-03-19T13:40:00', from: 'Dana', text: 'Meet at the lookout on Saturday. The walk up from the bus stop takes 15 minutes. #meetup' },
+    { id: 2, date: '2026-03-19T14:12:00', from: 'Alex', text: 'I can bring the telescope and tripod. Does anyone have a red flashlight? #gear' },
+    { id: 3, date: '2026-03-20T08:18:00', from: 'Mira', text: ['I have two. I will pack some ', {type:'bold', text:'spare batteries'}, '. #gear'] },
+    { id: 4, date: '2026-03-21T19:30:00', from: 'Alex', text: 'The moon is up over the western ridge. Set the tripod to the right of the dome. #observing' },
+    { id: 5, date: '2026-03-21T20:05:00', from: 'Dana', text: 'Here is my sketch from the lookout. I managed to fit the moon and the dome in one frame. #observing', photo: 'photos/Night sky.jpg' },
+    { id: 6, date: '2026-03-22T09:10:00', from: 'Mira', text: 'Thanks for last night! Next time, let’s compare our sketches and see which stars we all drew. #meetup' }
+  ] }]
+};
+</script>
+<script id="archive-ui">
+'use strict';
+const byId = id => document.getElementById(id);
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function options(select, names) {
+  select.replaceChildren();
+  names.forEach((name, i) => {
+    const option = element('option', name);
+    option.value = String(i);
+    select.append(option);
+  });
+  select.value = '0';
+}
+function problem(error) {
+  return error instanceof ArchiveError ? error.message :
+    'Could not read the file. Check permissions or choose another JSON file or an extracted folder.';
+}
+const dateLabel = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const preview = byId('preview');
+let mediaUrl = '';
+let request = 0;
+function releasePreview() {
+  request++;
+  byId('previewBody').replaceChildren();
+  if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+  mediaUrl = '';
+}
+byId('close').onclick = () => preview.close();
+preview.onclose = releasePreview;
+
+async function showFile(file) {
+  releasePreview();
+  const ticket = request;
+  const notice = byId('previewError');
+  byId('previewTitle').textContent = file.name;
+  notice.textContent = 'Opening attachment…';
+  preview.showModal();
+  try {
+    if (archive === example) {
+      const drawing = byId('sky').cloneNode(true);
+      drawing.removeAttribute('id');
+      byId('previewBody').append(drawing);
+      notice.textContent = '';
+      return;
+    }
+    const blob = await file.read(maxPreview);
+    if (!preview.open || ticket !== request) return;
+    const player = element(file.kind === 'image' ? 'img' : file.kind);
+    if (file.kind === 'image') player.alt = file.name;
+    else player.controls = true;
+    player.onerror = () => {
+      if (ticket === request) notice.textContent = 'The browser could not display this attachment. Check the original file format.';
+    };
+    // Only passive media elements receive blob URLs with an allowlisted MIME type.
+    mediaUrl = URL.createObjectURL(blob.slice(0, blob.size, file.mime));
+    player.src = mediaUrl;
+    byId('previewBody').append(player);
+    notice.textContent = '';
+  } catch (error) {
+    if (ticket === request) notice.textContent = problem(error);
+  }
+}
+
+function renderRow(row) {
+  const item = element('article');
+  const line = element('div', undefined, 'byline');
+  line.append(element('b', row.author || 'Message'));
+  if (row.id) line.append(element('span', '№ ' + row.id));
+  line.append(element('span', row.time === null ? 'Unknown date' : dateLabel.format(row.time)));
+  item.append(line);
+  if (row.body || !row.file) item.append(element('div', row.body || 'No text in this export', 'message'));
+  if (row.file) {
+    const file = row.file;
+    const box = element('div', undefined, 'attachment');
+    box.append(element('div', file.name));
+    if (!file.read) box.append(element('span', 'File missing from this export.', 'warning'));
+    else if (!file.mime) box.append(element('span', 'File preview unavailable for this format.', 'meta'));
+    else {
+      const button = element('button', { image:'View photo', video:'Play video', audio:'Play audio' }[file.kind]);
+      button.onclick = () => showFile(file);
+      box.append(button);
+    }
+    item.append(box);
+  }
+  if (row.tags.length) {
+    const tags = element('div', undefined, 'tags');
+    for (const tag of row.tags) {
+      const button = element('button', tag);
+      button.onclick = () => { query.value = tag; search(); query.focus(); };
+      tags.append(button);
+    }
+    item.append(tags);
+  }
+  return item;
+}
+
+const home = byId('home'), reader = byId('reader'), results = byId('results');
+const query = byId('query'), filter = byId('filter'), order = byId('sort');
+const more = byId('more'), back = byId('back'), choose = byId('choose');
+let archive = null, pending = null, rows = [], filtered = [], shown = 0;
+
+function showPage() {
+  const page = filtered.slice(shown, shown + 60);
+  for (const row of page) results.append(renderRow(row));
+  shown += page.length;
+  more.hidden = shown === filtered.length;
+  byId('count').textContent = 'Matches ' + filtered.length + ' of ' + rows.length + ' · Showing ' + shown;
+}
+function search() {
+  filtered = matches(rows, query.value, filter.value);
+  if (order.value === 'new') filtered.reverse();
+  shown = 0;
+  results.replaceChildren();
+  showPage();
+  if (!rows.length) results.append(element('p', 'This chat has no messages. Choose another chat or date range.'));
+  else if (!filtered.length) results.append(element('p', 'No matches. Change your search or reset the filters.'));
+}
+function resetFilters() {
+  query.value = '';
+  filter.value = '';
+  search();
+}
+function chatName(chat, i) {
+  return plain(chat.name) || (archive.chats.length === 1 ? archive.path.split('/').pop() : 'Chat ' + (i + 1));
+}
+function selectChat() {
+  const i = Number(byId('chats').value);
+  const chat = archive.chats[i];
+  rows = rowsFor(archive, chat);
+  byId('title').textContent = chatName(chat, i);
+  const absent = rows.filter(row => row.file && !row.file.read).length;
+  byId('hint').textContent = archive === example ? 'Fictional messages. Search for “moon” or open the sketch.' :
+    absent ? 'Messages with missing files · ' + absent + '. Choose “Open another archive” and select a folder or ZIP with the media.' :
+    'Search within this chat. Select an attachment to preview it.';
+  resetFilters();
+}
+function openArchive(source) {
+  archive = source;
+  pending = null;
+  choose.hidden = true;
+  byId('documents').replaceChildren();
+  byId('error').textContent = '';
+  byId('source').textContent = archive.label;
+  byId('chatBox').hidden = archive.chats.length < 2;
+  options(byId('chats'), archive.chats.map(chatName));
+  order.value = 'new';
+  selectChat();
+  home.hidden = true;
+  reader.hidden = back.hidden = false;
+  byId('title').focus();
+}
+back.onclick = () => {
+  releasePreview();
+  archive = pending = null;
+  rows = filtered = [];
+  query.value = '';
+  results.replaceChildren();
+  byId('chats').replaceChildren();
+  byId('title').textContent = byId('previewTitle').textContent = '';
+  reader.hidden = back.hidden = true;
+  home.hidden = false;
+  byId('pickFile').focus();
+};
+more.onclick = showPage;
+query.oninput = filter.onchange = order.onchange = search;
+byId('reset').onclick = () => { resetFilters(); query.focus(); };
+byId('chats').onchange = selectChat;
+byId('demo').onclick = () => openArchive(example);
+
+let reading = false;
+async function load(selection) {
+  if (reading || (selection && !selection.length)) return;
+  reading = true;
+  const controls = ['demo', 'pickFile', 'pickFolder', 'readSelected'];
+  for (const id of controls) byId(id).disabled = true;
+  byId('error').textContent = '';
+  byId('busy').textContent = 'Opening the export on this device…';
+  try {
+    if (selection) {
+      choose.hidden = true;
+      pending = null;
+      pending = await inventory(selection);
+      options(byId('documents'), pending.documents);
+      if (pending.documents.length > 1) {
+        choose.hidden = false;
+        byId('documents').focus();
+        return;
+      }
+    }
+    const path = pending.documents[Number(byId('documents').value)];
+    openArchive(await readArchive(pending, path));
+  } catch (error) {
+    if (choose.hidden) pending = null;
+    byId('error').textContent = problem(error);
+  } finally {
+    byId('busy').textContent = '';
+    for (const id of controls) byId(id).disabled = false;
+    reading = false;
+  }
+}
+byId('readSelected').onclick = () => load();
+for (const [button, field] of [['pickFile', 'file'], ['pickFolder', 'folder']]) {
+  const input = byId(field);
+  byId(button).onclick = () => input.click();
+  input.onchange = () => {
+    const files = Array.from(input.files);
+    input.value = '';
+    return load(files);
+  };
+}
+if (!('webkitdirectory' in byId('folder'))) byId('pickFolder').hidden = true;
+const drop = byId('drop');
+document.ondragover = event => event.preventDefault();
+document.ondrop = event => event.preventDefault();
+drop.ondragover = event => { event.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = event => {
+  event.preventDefault();
+  drop.classList.remove('over');
+  const files = Array.from(event.dataTransfer.files);
+  if (files.length === 1) return load(files);
+  byId('error').textContent = 'Drop one JSON or ZIP file. For a folder with media, use “Choose folder”.';
+};
+if (location.hash === '#demo') openArchive(example);
+</script>
+</body>
+</html>

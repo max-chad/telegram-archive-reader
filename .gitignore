@@ -1,0 +1,11 @@
+# Keep personal exports and local settings out of version control.
+*.json
+*.jsonl
+*.zip
+*.session*
+.env*
+/exports/
+/photos/
+/video_files/
+/voice_messages/
+/files/
